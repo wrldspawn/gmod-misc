@@ -1,7 +1,123 @@
-if not luadev then return end
+require("pprint")
+require("syntax_parser")
 
-include("clib/pprint.lua")
-include("clib/syntax_parser.lua")
+local function pprint(line, id, ply, toServer)
+	if toServer == nil then toServer = true end
+
+	line = line:gsub("\n", " ")
+	id = id or "pprint_eval"
+
+	local sv = [[
+	if CLIENT then
+		func = function(...) PrettyPrintOnServer(toEval, ...) end
+	end
+]]
+
+	local script = string.format([[local toEval = %q
+local id = %q
+local eidx = %q
+
+local function compile(code, id)
+	local fullCode = "return function() " .. code .. "\nend"
+	local compiled = CompileString(fullCode, id, false)
+
+	if isstring(compiled) then
+		return nil, compiled
+	end
+
+	local f = compiled()
+
+	if not f then
+		return nil, "Unexpected error."
+	end
+
+	return f
+end
+
+local eval = compile("return " .. toEval, id)
+
+if not eval then
+	local f, err = compile(toEval, id)
+	eval = f
+	if err then
+		ErrorNoHalt(id .. ": " .. err)
+		return
+	end
+end
+
+if eval then
+	if _mu_env then
+		setfenv(eval, _mu_env(Entity(eidx)))
+	elseif easylua then
+		setfenv(eval, easylua.EnvMeta)
+	end
+
+	local func = prettyprint.show
+%s
+	prettyprint.StartLimit()
+	func(eval())
+	prettyprint.EndLimit()
+end]], line, id, ply:EntIndex(), toServer and sv or "")
+
+	return script:gsub("    ", ""):gsub("\t", ""):gsub("\n", " ")
+end
+
+local function add(cmd, callback)
+	concommand.Add("pprint_" .. cmd, function(ply, _, _, argStr)
+		local a, b
+		if easylua then
+			easylua.End()
+		end
+		local ret, why = callback(ply, argStr)
+
+		if not ret then
+			if why == false then
+				a, b = false, why
+			elseif isstring(why) then
+				ply:ChatPrint("FAILED: " .. why)
+				a, b = false, why
+			end
+		end
+
+		if easylua then
+			easylua.Start(ply)
+		end
+
+		return a, b
+	end)
+end
+
+if not luadev then
+	if not mu then include("autorun/mu.lua") end
+
+	local function ValidCode(src, who)
+		local ret = CompileString(src, who or "", false)
+		if type(ret) == 'string' then
+			return nil, ret
+		end
+		return ret or true
+	end
+
+	local function catch(err)
+		LocalPlayer():ChatPrint("FAILED: " .. err)
+	end
+
+	add("cl", function(ply, line)
+		if not line then return end
+
+		local script = pprint(line, "pprintm", LocalPlayer(), false)
+
+		local func, err = ValidCode(script, "pprintm")
+
+		if not func then
+			return false, err
+		end
+
+		xpcall(func, catch)
+	end)
+
+	return
+end
 
 if CLIENT then
 	function PrettyPrintOnServer(line, ...)
@@ -99,90 +215,6 @@ net.Receive("PrettyPrintOnServer", function(len, ply)
 	MsgC(unpack(out))
 end)
 
-local function add(cmd, callback)
-	concommand.Add("pprint_" .. cmd, function(ply, _, _, argStr)
-		local a, b
-		if easylua then
-			easylua.End()
-		end
-		local ret, why = callback(ply, argStr)
-
-		if not ret then
-			if why == false then
-				a, b = false, why
-			elseif isstring(why) then
-				ply:ChatPrint("FAILED: " .. why)
-				a, b = false, why
-			end
-		end
-
-		if easylua then
-			easylua.Start(ply)
-		end
-
-		return a, b
-	end)
-end
-
-local function X(ply, i)
-	return luadev.GetPlayerIdentifier(ply, "cmd:" .. i)
-end
-
-local function pprint(line, id, ply)
-	line = line:gsub("\n", " ")
-	id = id or "pprint_eval"
-
-	local script = string.format([[local toEval = %q
-local id = %q
-local eidx = %q
-
-local function compile(code, id)
-	local fullCode = "return function() " .. code .. "\nend"
-	local compiled = CompileString(fullCode, id, false)
-
-	if isstring(compiled) then
-		return nil, compiled
-	end
-
-	local f = compiled()
-
-	if not f then
-		return nil, "Unexpected error."
-	end
-
-	return f
-end
-
-local eval = compile("return " .. toEval, id)
-
-if not eval then
-	local f, err = compile(toEval, id)
-	eval = f
-	if err then
-		ErrorNoHalt(id .. ": " .. err)
-		return
-	end
-end
-
-if eval then
-	if _mu_env then
-		setfenv(eval, _mu_env(Entity(eidx)))
-	elseif easylua then
-		setfenv(eval, easylua.EnvMeta)
-	end
-
-	local func = prettyprint.show
-	if CLIENT then
-		func = function(...) PrettyPrintOnServer(toEval, ...) end
-	end
-	prettyprint.StartLimit()
-	func(eval())
-	prettyprint.EndLimit()
-end]], line, id, ply:EntIndex())
-
-	return script:gsub("    ", ""):gsub("\t", ""):gsub("\n", " ")
-end
-
 local function pprint_self(line, id)
 	line = line:gsub("\n", " ")
 	id = id or "pprint_eval"
@@ -231,6 +263,10 @@ if eval then
 end]], line, id)
 
 	return script:gsub("    ", ""):gsub("\t", ""):gsub("\n", " ")
+end
+
+local function X(ply, i)
+	return luadev.GetPlayerIdentifier(ply, "cmd:" .. i)
 end
 
 add("sv", function(ply, line)
@@ -334,7 +370,7 @@ ply = ply
 })
 end)--]]
 
-local sv_allowcslua = GetConVar "sv_allowcslua"
+local sv_allowcslua = GetConVar("sv_allowcslua")
 
 add("self", function(ply, line)
 	if not line then return end
