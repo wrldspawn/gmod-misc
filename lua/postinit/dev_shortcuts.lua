@@ -17,7 +17,7 @@ _G.cmd = function(str)
 end
 
 do -- better tostrings
-	local PLAYER = FindMetaTable("Player")
+	--[[local PLAYER = FindMetaTable("Player")
 	function PLAYER:__tostring()
 		if not self:IsValid() then
 			return "Player [Invalid]"
@@ -73,7 +73,7 @@ do -- better tostrings
 	VEHICLE.__tostring = ENTITY.__tostring
 
 	local NPC = FindMetaTable("NPC")
-	NPC.__tostring = ENTITY.__tostring
+	NPC.__tostring = ENTITY.__tostring--]]
 
 	--[[local VECTOR = FindMetaTable("Vector")
 	function VECTOR:__tostring()
