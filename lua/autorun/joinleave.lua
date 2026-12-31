@@ -53,12 +53,14 @@ if SERVER then
 			connecttimes[uid].spawned = SysTime()
 		end
 
-		net.Start(TAG)
-		net.WriteUInt(MSG_SPAWNED, 3)
-		net.WritePlayer(ply)
-		net.WriteString(ply:Nick())
-		net.WriteString(ply:SteamID())
-		net.Broadcast()
+		timer.Simple(0.1, function()
+			net.Start(TAG)
+			net.WriteUInt(MSG_SPAWNED, 3)
+			net.WritePlayer(ply)
+			net.WriteString(ply:Nick())
+			net.WriteString(ply:SteamID())
+			net.Broadcast()
+		end)
 	end)
 
 	gameevent.Listen("OnRequestFullUpdate")

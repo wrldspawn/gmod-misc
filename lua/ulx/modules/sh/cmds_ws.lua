@@ -96,7 +96,7 @@ function ulx.revive(calling_ply, target_plys)
 	end
 end
 
-local revive = ulx.command("Utility", "ulx revive", ulx.revive, "!fov")
+local revive = ulx.command("Utility", "ulx revive", ulx.revive, "!revive")
 revive:addParam({ type = ULib.cmds.PlayersArg, ULib.cmds.optional })
 revive:defaultAccess(engine.ActiveGamemode() == "sandbox" and ULib.ACCESS_ALL or ULib.ACCESS_ADMIN)
 revive:help("Revive dead players")
