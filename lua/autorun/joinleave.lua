@@ -118,15 +118,22 @@ elseif CLIENT then
 			local steamid = net.ReadString()
 			local reason = net.ReadString()
 
+			local ply = Player(userid)
+
 			local color = teamcolors[userid]
 
 			local parts = { COLOR_RED, "- " }
-			if color then
-				table.insert(parts, color)
+
+			if ply:IsValid() then
+				table.insert(parts, ply)
 			else
-				table.insert(parts, COLOR_YELLOW)
+				if color then
+					table.insert(parts, color)
+				else
+					table.insert(parts, COLOR_YELLOW)
+				end
+				table.insert(parts, name)
 			end
-			table.insert(parts, name)
 
 			table.insert(parts, COLOR_GRAY)
 			table.insert(parts, " (" .. steamid .. ") ")
@@ -154,7 +161,7 @@ elseif CLIENT then
 				local color = hook.Run("GetTeamColor", ply)
 				teamcolors[ply:UserID()] = color
 
-				chat.AddText(COLOR_GREEN, "\xE2\x96\xB8 ", color, name, COLOR_GRAY, " (" .. steamid .. ") ", COLOR_WHITE,
+				chat.AddText(COLOR_GREEN, "\xE2\x96\xB8 ", ply, COLOR_GRAY, " (" .. steamid .. ") ", COLOR_WHITE,
 					"has spawned")
 			end)
 		elseif msg == MSG_UPDATE_COLOR then
